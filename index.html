@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>太陽餅禮盒｜包裝互動展示</title>
+<meta name="claude:search" content="太陽餅禮盒的互動 3D 展示網頁。使用者可以拉開盒蓋前緣貼紙的撕線讓灰紙板禮盒展開，切換春節、客製化、中秋、端午四個主題，點選盒內糕餅查看口味與切面，並拿起中央的說明卡旋轉觀看。版面為編輯式排版，右側是主題與口味清單，中間是可旋轉縮放的 3D 禮盒。也可稱為包裝模擬展示、3D 產品展示。">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+<style>
+  @property --bg { syntax: '<color>'; inherits: true; initial-value: #ece0c9; }
+  @property --accent { syntax: '<color>'; inherits: true; initial-value: #b83a26; }
+  :root {
+    --bg: #ece0c9; --accent: #b83a26;
+    --ink: #1d1a16; --soft: #6b6458; --rule: rgba(29,26,22,.28);
+    --serif: "Noto Serif TC", "Source Han Serif TC", "Source Han Serif", "Noto Serif CJK TC", "Songti TC", "PMingLiU", "MingLiU", serif;
+    --sans: "Noto Sans TC", "Source Han Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    transition: --bg .7s ease, --accent .7s ease;
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; color: var(--ink); font-family: var(--sans); background: var(--bg); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  button { all: unset; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-touch-callout: none; user-select: none; }
+  #sheetToggle { display: none; }
+  #more { display: block; }
+
+  /* ── 左上：品名 ── */
+  #brand { position: fixed; left: 40px; top: 36px; margin: 0; font-size: 12px; letter-spacing: .22em; line-height: 1.7; }
+  #brand b { display: block; font-family: var(--serif); font-size: 20px; letter-spacing: .3em; font-weight: 700; }
+  #brand span { color: var(--soft); letter-spacing: .12em; }
+
+  /* ── 右欄：主題＋口味 ── */
+  #col { position: fixed; top: 36px; right: 40px; bottom: 28px; width: 340px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; }
+  #col::-webkit-scrollbar { display: none; }
+  .eyebrow { margin: 0 0 8px; font-size: 11px; font-weight: 500; letter-spacing: .2em; color: var(--soft); text-transform: uppercase; }
+  #themes { list-style: none; margin: 0 0 26px; padding: 0; border-top: 1px solid var(--ink); }
+  #themes li { border-bottom: 1px solid var(--rule); }
+  .theme { width: 100%; display: grid; grid-template-columns: 28px 28px 1fr; align-items: center; column-gap: 12px; padding: 9px 0; font-size: 17px; letter-spacing: .12em; color: var(--soft); transition: color .2s; }
+  .theme .no { font-size: 11px; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+  .theme img { width: 28px; height: 28px; display: block; filter: grayscale(.85); opacity: .7; transition: filter .3s, opacity .3s; }
+  .theme:hover { color: var(--ink); }
+  .theme[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+  .theme[aria-pressed="true"] img { filter: none; opacity: 1; }
+  .theme[aria-pressed="true"] .nm { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 7px; }
+
+  #themeName { margin: 0; font-family: var(--serif); font-weight: 900; font-size: 76px; line-height: 1; letter-spacing: -.01em; }
+  #themeSub { margin: 8px 0 18px; font-size: 13px; letter-spacing: .16em; color: var(--soft); }
+
+  #flavors { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  #flavors li { border-bottom: 1px solid var(--rule); }
+  .flavor { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 11px 0 10px; font-size: 17px; letter-spacing: .1em; color: var(--soft); transition: color .2s; }
+  .flavor:hover, .flavor[aria-pressed="true"] { color: var(--ink); }
+  .flavor[aria-pressed="true"] .nm { font-weight: 700; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .flavor em { font-style: normal; font-size: 11px; letter-spacing: .14em; color: var(--accent); margin-left: 10px; font-weight: 700; }
+  .flavor .n { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+  #viewerBox { display: none; margin-top: 16px; }
+  #viewerBox.on { display: block; }
+  #viewerHead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 12px; letter-spacing: .14em; color: var(--soft); }
+  #viewerHead b { font-family: var(--serif); font-size: 18px; color: var(--ink); letter-spacing: .1em; margin-left: 8px; }
+  #viewerClose { text-decoration: underline; text-underline-offset: 4px; }
+  #vc { position: relative; width: 100%; height: 170px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); touch-action: none; cursor: grab; }
+  #vcMsg { position: absolute; inset: 0; display: grid; place-content: center; font-size: 12px; letter-spacing: .14em; color: var(--soft); pointer-events: none; }
+  #note { margin: 14px 0 0; font-size: 12px; line-height: 1.8; letter-spacing: .06em; color: var(--soft); }
+
+  /* ── 左下：操作說明 ── */
+  #guide { position: fixed; left: 40px; bottom: 32px; width: 300px; }
+  #guide .step { margin: 0 0 6px; font-size: 11px; letter-spacing: .2em; color: var(--accent); font-weight: 700; }
+  #hintText { margin: 0 0 14px; font-family: var(--serif); font-size: 20px; line-height: 1.5; font-weight: 700; letter-spacing: .04em; }
+  #guide small { display: block; font-size: 12px; line-height: 1.8; letter-spacing: .06em; color: var(--soft); border-top: 1px solid var(--rule); padding-top: 8px; }
+  .links { display: flex; gap: 22px; margin-top: 10px; font-size: 12px; letter-spacing: .14em; }
+  .links button { text-decoration: underline; text-underline-offset: 5px; }
+  #btnReseal { display: none; }
+  #btnReseal.on { display: inline; }
+
+  #tag { position: fixed; display: none; transform: translate(-50%, -100%); pointer-events: none; text-align: center; font-family: var(--serif); letter-spacing: .12em; z-index: 3; }
+  #tag b { font-size: 20px; font-weight: 900; }
+  #tag em { font-style: normal; font-family: var(--sans); font-size: 11px; font-weight: 700; color: var(--accent); margin-left: 8px; letter-spacing: .14em; }
+  #tag::after { content: ''; display: block; width: 1px; height: 26px; background: var(--ink); margin: 5px auto 0; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: var(--bg); z-index: 9; transition: opacity .6s; font-family: var(--serif); letter-spacing: .3em; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading i { display: block; height: 1px; width: 0; background: var(--ink); margin-top: 14px; transition: width .2s; }
+
+  /* ── 手機直式：底部抽屜（主題常駐，口味與切面可展開）；3D 區域在上方 ── */
+  @media (max-width: 900px) and (orientation: portrait) {
+    #brand { display: none; }
+    #col { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 56vh; padding: 0 18px calc(6px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--ink); display: block; }
+    #themeEyebrow { display: none; }
+    #themes { display: flex; margin: 0; border-top: 0; }
+    #themes li { flex: 1; border-bottom: 0; }
+    .theme { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 12px 0 10px; font-size: 15px; letter-spacing: .08em; }
+    .theme .no { display: none; }
+    .theme img { width: 22px; height: 22px; }
+    .theme[aria-pressed="true"] .nm { text-underline-offset: 6px; text-decoration-thickness: 2px; }
+    #sheetToggle { display: flex; justify-content: space-between; width: 100%; padding: 12px 0 11px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 13px; letter-spacing: .14em; color: var(--ink); }
+    #more { display: none; padding-top: 14px; }
+    #col.open #more { display: block; }
+    #themeName { font-size: 44px; }
+    #themeSub { margin: 6px 0 14px; font-size: 12px; }
+    .flavor { padding: 13px 0 12px; font-size: 16px; }
+    #vc { height: 150px; }
+    #note { display: none; }
+    #guide { top: calc(12px + env(safe-area-inset-top)); left: 18px; right: 18px; bottom: auto; width: auto; }
+    #guide small { display: none; }
+    #hintText { font-size: 16px; margin: 0 0 2px; }
+    #guide .step { margin-bottom: 3px; }
+    .links { margin-top: 4px; gap: 22px; }
+    .links button { padding: 8px 0; }
+    #tag b { font-size: 17px; }
+  }
+  /* ── 手機橫式（矮螢幕）：縮小的右欄，3D 在左 ── */
+  @media (max-height: 520px) and (orientation: landscape) {
+    #brand { display: none; }
+    #col { top: calc(8px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); bottom: 8px; width: 270px; }
+    .eyebrow { display: none; }
+    #themes { margin: 0 0 12px; }
+    .theme { grid-template-columns: 22px 24px 1fr; column-gap: 8px; padding: 6px 0; font-size: 15px; }
+    .theme img { width: 24px; height: 24px; }
+    #themeName { font-size: 44px; }
+    #themeSub { margin: 4px 0 10px; font-size: 12px; }
+    .flavor { padding: 8px 0 7px; font-size: 15px; }
+    #vc { height: 120px; }
+    #note { display: none; }
+    #guide { top: calc(8px + env(safe-area-inset-top)); bottom: auto; left: calc(16px + env(safe-area-inset-left)); width: calc(100vw - 270px - 14px - 40px); display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 14px; }
+    #guide .step { grid-area: 1 / 1; margin: 0 0 2px; }
+    .links { grid-area: 1 / 2; margin: 0; gap: 18px; }
+    .links button { padding: 4px 0; }
+    #hintText { grid-area: 2 / 1 / 3 / 3; font-size: 15px; margin: 0; }
+    #guide small { display: none; }
+    #tag b { font-size: 17px; }
+  }
+  @media (pointer: coarse) { .links button { padding: 8px 0; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="太陽餅禮盒 3D 展示：可拖曳旋轉、滾輪放大，並可拉開盒蓋前緣的撕線貼紙"></canvas>
+
+<p id="brand"><b>太陽餅禮盒</b><span>SUN CAKE GIFT BOX　3 × 3　八入＋說明卡</span></p>
+
+<aside id="col">
+  <h2 class="eyebrow" id="themeEyebrow">主題</h2>
+  <ol id="themes"></ol>
+  <button id="sheetToggle" type="button" aria-expanded="false" aria-controls="more"></button>
+
+  <div id="more">
+  <h1 id="themeName">春節</h1>
+  <p id="themeSub">禮盒　九入</p>
+
+  <h2 class="eyebrow">口味</h2>
+  <ul id="flavors"></ul>
+
+  <div id="viewerBox">
+    <div id="viewerHead"><span>切面<b id="viewerName"></b></span><button id="viewerClose">關閉</button></div>
+    <div id="vc" role="img" aria-label="口味切面 3D，可拖曳旋轉"><span id="vcMsg"></span></div>
+  </div>
+  <p id="note">點選口味、或直接點盒內的糕餅，可標示位置並查看切面。中央的說明卡可點選拿起，拖曳旋轉；點空白處放回。糕餅目前以「原味整顆」示意。</p>
+  </div>
+</aside>
+
+<div id="guide">
+  <p class="step" id="stepNo">01　封存</p>
+  <p id="hintText"></p>
+  <small>左鍵拖曳旋轉　滾輪以游標位置放大　右鍵平移</small>
+  <div class="links"><button id="btnReseal">重新封上</button><button id="btnReset">重置視角</button></div>
+</div>
+
+<div id="tag"></div>
+
+<div id="loading"><div>載入禮盒中<i id="bar"></i></div></div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

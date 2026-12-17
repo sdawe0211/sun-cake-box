@@ -1,0 +1,31 @@
+# 機密／憑證（絕對不要進版本控制）
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+credentials*
+secrets*
+*token*
+.npmrc
+.netrc
+.git-credentials
+
+# 工具／系統產生的檔案
+node_modules/
+__pycache__/
+*.pyc
+*.log
+*.blend1
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -754,8 +754,8 @@ function updateTag() {
   _tp.set(SLOT_X[ck.c], ck.obj.position.y + 0.02 * CAKE_Y + 0.012, SLOT_Z[ck.r]).project(camera);
   if (_tp.z > 1) { tag.style.display = 'none'; return; }
   tag.style.display = 'block';
-  tag.style.left = ((_tp.x * 0.5 + 0.5) * innerWidth) + 'px';
-  tag.style.top = ((-_tp.y * 0.5 + 0.5) * innerHeight) + 'px';
+  tag.style.left = ((_tp.x * 0.5 + 0.5) * canvas.clientWidth) + 'px';
+  tag.style.top = ((-_tp.y * 0.5 + 0.5) * canvas.clientHeight) + 'px';
 }
 
 /* ───────────── 主題 / 盒蓋圖示貼紙 ───────────── */
@@ -823,6 +823,7 @@ function selectFlavor(k, idx = -1) {
   document.querySelectorAll('.flavor').forEach((b) => b.setAttribute('aria-pressed', b.dataset.key === k));
   cakes.forEach((ck, i) => { ringMeshes[i].userData.sel = !!k && theme.layout[ck.r][ck.c] === k; });
   if (k) showViewer(k); else hideViewer();
+  if (k && mqSheet.matches && !colEl.classList.contains('open')) { colEl.classList.add('open'); colEl.scrollTop = 0; }   // 手機直式：選了口味就展開抽屜，切面在最上面
   updateToggle();
 }
 
@@ -869,22 +870,38 @@ function resizeViewer() {
   const r = vc.getBoundingClientRect();
   if (r.width && r.height) { vcam.aspect = r.width / r.height; vcam.updateProjectionMatrix(); }
 }
+const _sz = new THREE.Vector2();
 function renderViewer() {
   const r = vc.getBoundingClientRect();
   if (!viewerOn || !vroot || r.width < 2 || r.height < 2) return;
-  const cr = $('col').getBoundingClientRect();           // 只畫在右欄可見範圍內（欄位捲動時不外溢）
-  const l = Math.max(r.left, cr.left), t = Math.max(r.top, cr.top), rt = Math.min(r.right, cr.right), b = Math.min(r.bottom, cr.bottom);
-  if (rt - l < 2 || b - t < 2) return;
+  const cr = canvas.getBoundingClientRect(), col = $('col').getBoundingClientRect();
+  renderer.getSize(_sz);
+  const kx = _sz.x / cr.width, ky = _sz.y / cr.height;           // CSS 像素 → 畫布座標（手機網址列伸縮時兩者可能不同）
+  const l = Math.max(r.left, col.left), t = Math.max(r.top, col.top), rt = Math.min(r.right, col.right), b = Math.min(r.bottom, col.bottom);
+  if (rt - l < 2 || b - t < 2) return;                          // 只畫在欄位可見範圍內（欄位捲動時不外溢）
   renderer.setScissorTest(true);
-  renderer.setViewport(r.left, innerHeight - r.bottom, r.width, r.height);
-  renderer.setScissor(l, innerHeight - b, rt - l, b - t);
+  renderer.setViewport((r.left - cr.left) * kx, (cr.bottom - r.bottom) * ky, r.width * kx, r.height * ky);
+  renderer.setScissor((l - cr.left) * kx, (cr.bottom - b) * ky, (rt - l) * kx, (b - t) * ky);
   renderer.setClearColor(0xffffff, 0.3);
   renderer.clear();
   vctl.update();
   renderer.render(vscene, vcam);
   renderer.setScissorTest(false);
-  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  renderer.setViewport(0, 0, _sz.x, _sz.y);
   renderer.setClearColor(0x000000, 0);
+}
+// 主畫面：直式手機只畫在抽屜上方，抽屜區域留給切面視窗（抽屜本身不鋪底色，否則會蓋住切面）
+function renderMain() {
+  if (mqSheet.matches) {
+    const cr = canvas.getBoundingClientRect(), col = $('col').getBoundingClientRect();
+    renderer.getSize(_sz);
+    const ky = _sz.y / cr.height;
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, _sz.x, _sz.y);
+    renderer.setScissor(0, (cr.bottom - col.top) * ky, _sz.x, Math.max(1, (col.top - cr.top) * ky));
+  }
+  renderer.render(scene, camera);
+  renderer.setScissorTest(false);
 }
 
 /* ───────────── UI ───────────── */
@@ -917,18 +934,18 @@ function updateToggle() {
   toggle.innerHTML = `<span>${label}</span><span>${open ? '－' : '＋'}</span>`;
   toggle.setAttribute('aria-expanded', open);
 }
-toggle.onclick = () => { colEl.classList.toggle('open'); updateToggle(); };
+toggle.onclick = () => { colEl.classList.toggle('open'); colEl.scrollTop = 0; updateToggle(); };
 
 // 3D 可用範圍：排除右欄（桌機／橫式）或頂部說明＋底部抽屜（直式）
 function freeRect() {
-  const w = innerWidth, h = innerHeight, cr = colEl.getBoundingClientRect();
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, cr = colEl.getBoundingClientRect();
   if (mqSheet.matches) { const top = guideEl.getBoundingClientRect().bottom + 6; return { w, h: Math.max(90, cr.top - top), cx: w / 2, cy: top + Math.max(90, cr.top - top) / 2 }; }
   const fw = Math.max(140, cr.left - 8);
   if (mqSide.matches) { const top = guideEl.getBoundingClientRect().bottom + 4, fh = Math.max(90, h - top); return { w: fw, h: fh, cx: fw / 2, cy: top + fh / 2 }; }
   return { w: fw, h, cx: fw / 2, cy: h / 2 };
 }
 function layout(first = false) {
-  const w = innerWidth, h = innerHeight;
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = mqSheet.matches ? 40 : 32;
@@ -1003,6 +1020,6 @@ renderer.setAnimationLoop(() => {
 
   controls.update();
   updateTag();
-  renderer.render(scene, camera);
+  renderMain();
   renderViewer();
 });

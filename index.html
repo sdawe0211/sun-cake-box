@@ -89,7 +89,7 @@
   /* ── 手機直式：底部抽屜（主題常駐，口味與切面可展開）；3D 區域在上方 ── */
   @media (max-width: 900px) and (orientation: portrait) {
     #brand { display: none; }
-    #col { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 56vh; padding: 0 18px calc(6px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--ink); display: block; }
+    #col { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 56vh; padding: 0 18px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--ink); display: block; }
     #themeEyebrow { display: none; }
     #themes { display: flex; margin: 0; border-top: 0; }
     #themes li { flex: 1; border-bottom: 0; }
@@ -99,7 +99,8 @@
     .theme[aria-pressed="true"] .nm { text-underline-offset: 6px; text-decoration-thickness: 2px; }
     #sheetToggle { display: flex; justify-content: space-between; width: 100%; padding: 12px 0 11px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 13px; letter-spacing: .14em; color: var(--ink); }
     #more { display: none; padding-top: 14px; }
-    #col.open #more { display: block; }
+    #col.open #more { display: flex; flex-direction: column; }
+    #viewerBox { order: -1; margin: 0 0 16px; }
     #themeName { font-size: 44px; }
     #themeSub { margin: 6px 0 14px; font-size: 12px; }
     .flavor { padding: 13px 0 12px; font-size: 16px; }

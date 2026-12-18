@@ -106,6 +106,10 @@ const [boxGltf, cakeGltf, cardGltf] = await Promise.all([
   }),
 ]);
 
+const supplyTex = await texLoader.loadAsync('assets/stickers/supply-chain.png');
+supplyTex.colorSpace = THREE.SRGBColorSpace;
+supplyTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
 const box = boxGltf.scene;
 // 托盤由 13 張 0.3 cm 灰紙板疊成：在側邊做出「層縫、層間色差、紙纖維顆粒」的細節（只改外觀，不動幾何）
 const LAYER = 0.003, LAYER_Y0 = -0.0015;           // 每層厚度、第一層底面高度（公尺）
@@ -137,6 +141,22 @@ const findNode = (root, re) => { let r = null; root.traverse((o) => { if (!r && 
 const lid = findNode(box, /^Lid$/);
 const back = findNode(box, /^SideWall$/);
 const front = findNode(box, /^front[_ ]wall$/);
+
+/* 非紅供應鏈：貼在盒蓋右下角（從正面看），寬度為盒蓋寬的 35%；四個主題都有 */
+{
+  lid.geometry.computeBoundingBox();
+  const bb = lid.geometry.boundingBox;
+  const lidW = bb.max.x - bb.min.x;
+  const w = lidW * 0.35, h = w * supplyTex.image.height / supplyTex.image.width;
+  const mat = new THREE.MeshStandardMaterial({ map: supplyTex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.rotation.x = -Math.PI / 2; m.receiveShadow = true;
+  const right = bb.max.x - 0.014;                 // 距右緣 1.4 cm
+  const bottom = bb.max.z - 0.020;                // 距前緣 2 cm（讓出前緣的撕線貼紙）
+  m.position.set(right - w / 2, bb.max.y + 0.0003, bottom - h / 2);
+  m.name = 'supply-chain';
+  lid.add(m);
+}
 
 const cakeGroup = new THREE.Group();
 scene.add(cakeGroup);
@@ -791,10 +811,9 @@ function setTheme(id) {
   lid.geometry.computeBoundingBox();
   const bb = lid.geometry.boundingBox;
   const topY = bb.max.y + 0.0003;
-  sticker.position.set((bb.min.x + bb.max.x) / 2, topY + 0.05, (bb.min.z + bb.max.z) / 2 - 0.01);
-  sticker.material.opacity = 0;
+  sticker.position.set((bb.min.x + bb.max.x) / 2, topY, (bb.min.z + bb.max.z) / 2 - 0.01);   // 直接貼在盒蓋上，換主題時立即切換、不做動畫
   lid.add(sticker);
-  stickerAnim = { t0: performance.now(), dur: 650, topY };
+  stickerAnim = null;
 
   applyCardTextures(t);
   buildFlavors();

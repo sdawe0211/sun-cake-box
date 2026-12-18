@@ -142,12 +142,13 @@ const lid = findNode(box, /^Lid$/);
 const back = findNode(box, /^SideWall$/);
 const front = findNode(box, /^front[_ ]wall$/);
 
-/* 非紅供應鏈：貼在盒蓋右下角（從正面看），寬度為盒蓋寬的 35%；四個主題都有 */
+/* 非紅供應鏈：貼在盒蓋右下角（從正面看），寬度為盒蓋寬的 15.75%（原 35% 縮到 45%）；四個主題都有 */
 {
   lid.geometry.computeBoundingBox();
   const bb = lid.geometry.boundingBox;
   const lidW = bb.max.x - bb.min.x;
-  const w = lidW * 0.35, h = w * supplyTex.image.height / supplyTex.image.width;
+  const SUPPLY_SCALE = 0.35 * 0.45;               // 原本 35% 再縮到 45% → 盒蓋寬的 15.75%
+  const w = lidW * SUPPLY_SCALE, h = w * supplyTex.image.height / supplyTex.image.width;
   const mat = new THREE.MeshStandardMaterial({ map: supplyTex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
   m.rotation.x = -Math.PI / 2; m.receiveShadow = true;
